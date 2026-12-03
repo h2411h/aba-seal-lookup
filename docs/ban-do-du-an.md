@@ -29,7 +29,7 @@ Hai khu vực:
 | staff/khach-hang, phan-quyen | Xem khách; duyệt/đổi quyền nhân viên | `khach_hang`, `ho_so_nhan_vien` |
 | staff/thong-bao | Việc đang chờ xử lý | đọc các bảng ở trên |
 
-Ghi chú: trang nhân viên nào cũng đọc thêm ~8 bảng vì thanh bên hiện **số đỏ** (đơn chờ, hàng sắp hết...). Đó là hàm `layHuyHieuThanhBen` trong `staff/nhan-vien-chung.js`, không phải trang đó cần các bảng đấy.
+Ghi chú: trang nhân viên nào cũng đọc thêm ~8 bảng vì thanh bên hiện **số đỏ** (đơn chờ, hàng sắp hết...). Đó là hàm `layHuyHieuThanhBen` trong `staff/js/nhan-vien-chung.js`, không phải trang đó cần các bảng đấy.
 
 ## 3. Kho — phần giáo viên hay hỏi nhất
 
@@ -70,10 +70,10 @@ Chỉ cần nhớ nhóm, không cần thuộc từng hàm:
 
 ## 5. Chỗ có thể làm gọn thêm
 
-1. **Đã dọn:** bảng `nhat_ky_thao_tac`, hai hàm `danh_dau_da_doc_ho_tro` / `doi_trang_thai_ho_tro` đã xóa khỏi DB; phân quyền đã gọn về 3 vai trò (bỏ cờ `la_admin_goc`); logic giỏ hàng gom về `js/dung-chung/luu-gio-hang.js`; khu nhân viên bỏ header (chỉ còn sidebar) và nhân viên không còn dùng được trang khách (`js/dung-chung/chan-nhan-vien.js`); bỏ chuông thông báo ở header (thông báo xem trong trang Tài khoản); giờ làm việc ở giỏ hàng chỉ còn là một dòng thông báo cố định; xóa 11 cột không dùng trong DB (`khach_hang`: 8 cột CRM cũ; `san_pham`: `noi_bat`, `vi_tri_ke`; `giao_dich_kho`: `nhom_dieu_chuyen_id`).
+1. **Đã dọn:** bảng `nhat_ky_thao_tac`, hai hàm `danh_dau_da_doc_ho_tro` / `doi_trang_thai_ho_tro` đã xóa khỏi DB; phân quyền đã gọn về 3 vai trò (bỏ cờ `la_admin_goc`); logic giỏ hàng gom về `js/dung-chung/gio-hang.js`; khu nhân viên bỏ header (chỉ còn sidebar) và nhân viên không còn dùng được trang khách (`js/dung-chung/ui-chung.js`); bỏ chuông thông báo ở header (thông báo xem trong trang Tài khoản); giờ làm việc ở giỏ hàng chỉ còn là một dòng thông báo cố định; xóa 11 cột không dùng trong DB (`khach_hang`: 8 cột CRM cũ; `san_pham`: `noi_bat`, `vi_tri_ke`; `giao_dich_kho`: `nhom_dieu_chuyen_id`).
 2. **Trang Tài khoản (khách) nạp 17 file JS** — nhiều nhất dự án (gồm đăng nhập, đăng ký nhân viên, đơn, yêu cầu). Nếu bị hỏi "sao nhiều file", trả lời: mỗi file một nhóm việc (`phien`, `giao-dien`, `yeu-cau`...).
 3. **Số đỏ ở thanh bên đọc ~8 bảng mỗi lần mở trang nhân viên.** Chạy đủ nhanh với dữ liệu hiện tại; nếu cần gọn có thể đổi thành một view trong DB.
-4. **Đã gộp:** mọi đơn hàng (đặt từ giỏ và "Mua ngay") đều đi qua **một hàm** `taoDonHang()` trong `js/dung-chung/tao-don-hang.js`, và mọi phép tính tiền (tạm tính, chiết khấu, VAT, phí ship, tổng) nằm ở `tinhTongDonHang()` trong `js/dung-chung/tinh-chiet-khau.js`. Muốn đổi thuế/phí ship thì sửa đúng 1 chỗ.
+4. **Đã gộp:** mọi đơn hàng (đặt từ giỏ và "Mua ngay") đều đi qua **một hàm** `taoDonHang()` trong `js/dung-chung/nghiep-vu-don.js`, và mọi phép tính tiền (tạm tính, chiết khấu, VAT, phí ship, tổng) nằm ở `tinhTongDonHang()` trong `js/dung-chung/gio-hang.js`. Muốn đổi thuế/phí ship thì sửa đúng 1 chỗ.
 5. **`css/nhan-vien.css` còn nhiều luật khai báo lặp** (nhất là nhóm `.request-filter-grid` và `.request-table-wrap` bị vá nhiều lớp). Không gây lỗi, nhưng khó đọc; có thể gộp lại.
 6. **Điểm cần giải thích khi bị hỏi:** trang Tài khoản dùng `hanhDong` (bảng tra hàm) để các file con gọi `hienThiTrang` mà không import vòng quanh nhau.
 

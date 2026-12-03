@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-    <link rel="stylesheet" href="../css/chung.css">
-  <link rel="stylesheet" href="../css/nhan-vien.css">
-  <link rel="stylesheet" href="../css/tien-ich.css">
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Crect x='4' y='4' width='10' height='22' fill='none' stroke='%23e2810f' stroke-width='3'/%3E%3Cpath d='M14 4 L26 12 L26 18 L14 26' fill='none' stroke='%23e2810f' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E" />
 <meta name="robots" content="noindex, nofollow" />
 <title>Đơn hàng — Khu vực nhân viên ABA</title>
+  <link rel="stylesheet" href="../css/chung.css">
+  <link rel="stylesheet" href="../css/nhan-vien.css">
+  <link rel="stylesheet" href="../css/tien-ich.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="../config.js"></script>
@@ -22,6 +22,392 @@
   <div id="khuVucModal"></div>
 </div>
 
-<script type="module" src="js/don-hang.js"></script>
+<!-- ===== MẪU HTML CHO JS (không hiện ra màn hình; xem dienMau() trong don-hang/js/don-hang-modal.js) ===== -->
+<template id="mau-hop-xac-nhan"><div class="modal-bg" id="confirmModalBg">
+    <div class="modal" style="max-width:420px">
+      <h2 style="font-size:17px;margin:0 0 14px">Xác nhận đơn hàng</h2>
+      <p style="margin:4px 0"><b>Khách hàng:</b> {{tenKhach}}</p>
+      <p style="margin:4px 0"><b>SĐT:</b> {{soDienThoai}}</p>
+      <p style="margin:4px 0 18px"><b>Tổng tiền:</b> {{tongTien}}</p>
+      <p style="font-size:13px;color:var(--steel);margin:0 0 16px">Bạn có chắc chắn muốn xác nhận đơn hàng này?</p>
+      <div class="row" style="justify-content:flex-end;gap:8px">
+        <button class="btn ghost" id="confirmModalCancel">Hủy</button>
+        <button class="btn" id="confirmModalOk">Xác nhận đơn</button>
+      </div>
+    </div>
+  </div></template>
+<template id="mau-hop-huy"><div class="modal-bg" id="cancelModalBg">
+    <div class="modal" style="max-width:440px">
+      <h2 style="font-size:17px;margin:0 0 6px">Hủy đơn hàng</h2>
+      <p style="font-size:12.5px;color:var(--steel);margin:0 0 16px">{{tenKhach}} · {{tongTien}}</p>
+      <p style="font-weight:700;font-size:13px;margin:0 0 8px">Lý do hủy *</p>
+      {{cacLyDo}}
+      <div class="field" style="margin-top:10px"><label class="field-label">Ghi chú (tùy chọn)</label><textarea id="cancelReasonNote" rows="2">{{ghiChu}}</textarea></div>
+      <div class="row" style="justify-content:flex-end;gap:8px;margin-top:8px">
+        <button class="btn ghost" id="cancelModalBack">Quay lại</button>
+        <button class="btn" id="cancelModalOk" style="background:var(--danger)">Xác nhận hủy</button>
+      </div>
+    </div>
+  </div></template>
+<template id="mau-hop-giao-hang-loat"><div class="modal-bg" id="batchDeliveryModalBg">
+    <div class="modal" style="max-width:760px;width:calc(100vw - 32px)">
+      <h2 style="font-size:18px;margin:0 0 6px">🚚 Ghi nhận kết quả giao hàng</h2>
+      <p style="font-size:12.5px;color:var(--steel);margin:0 0 14px">
+        Nhập <b>số lượng khách thực nhận</b> cho từng sản phẩm. Mặc định là giao đủ.
+        Nếu khách hủy/trả một vài sản phẩm, chỉ cần sửa đúng dòng đó — không phải bấm 14 lần.
+      </p>
+      <div style="overflow:auto;border:1px solid var(--line-soft);border-radius:7px">
+        <table style="margin:0;min-width:650px">
+          <thead><tr>
+            <th>Mã sản phẩm</th><th>SL đặt</th><th>Khách nhận</th><th>Trả/từ chối</th><th>Lý do</th>
+          </tr></thead>
+          <tbody>
+            <!--{{cacDong}}-->
+          </tbody>
+        </table>
+      </div>
+      <div style="background:#f7f9fb;border-radius:6px;padding:9px 11px;margin-top:10px;font-size:12px;color:var(--steel)">
+        💡 Ví dụ: đặt 14, khách nhận 13 → nhập <b>13</b> ở dòng đó. Đơn chuyển thành <b>Giao một phần</b>; 1 sản phẩm còn lại ghi là <b>chờ về kho</b> — kho chỉ tăng khi hàng về tới cửa hàng và bạn bấm xác nhận.
+      </div>
+      <div class="row" style="justify-content:flex-end;gap:8px;margin-top:14px">
+        <button class="btn ghost" id="batchDeliveryCancel">Hủy</button>
+        <button class="btn" id="batchDeliverySave">✓ Xác nhận kết quả giao</button>
+      </div>
+    </div>
+  </div></template>
+<template id="mau-hop-tra-hang"><div class="modal-bg" id="returnModalBg"><div class="modal" style="max-width:760px;width:calc(100vw - 32px)">
+    <h2 style="font-size:18px;margin:0 0 6px">⚠️ Tạo yêu cầu trả hàng do lỗi</h2>
+    <p style="font-size:12.5px;color:var(--steel);margin:0 0 14px">Chỉ tiếp nhận khi có <b>lỗi sản phẩm, giao sai sản phẩm hoặc hư hỏng do vận chuyển</b>. Không áp dụng cho hàng khách đã bóc ra sử dụng hoặc chỉ đổi ý.</p>
+    <div style="overflow:auto;border:1px solid var(--line-soft);border-radius:7px"><table style="margin:0;min-width:680px"><thead><tr><th>Mã sản phẩm</th><th>Đã giao</th><th>Số lượng trả</th><th>Lý do</th></tr></thead><tbody>
+    <!--{{cacDong}}-->
+    </tbody></table></div>
+    <div style="background:#f7f9fb;border-radius:6px;padding:9px 11px;margin-top:10px;font-size:12px;color:var(--steel)">💡 Đây mới là bước tạo yêu cầu. Hệ thống <b>chưa cộng lại kho</b>; chỉ khi xác nhận đã nhận hàng thực tế mới phát sinh giao dịch “Khách trả hàng”.</div>
+    <div class="row" style="justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn ghost" id="returnModalCancel">Hủy</button><button class="btn" id="returnModalSave">✓ Tạo yêu cầu trả hàng</button></div>
+  </div></div></template>
+<template id="mau-khung-trang">
+  <div class="toolbar">
+    <h1 class="page-title" style="margin:0">Đơn hàng khách đặt</h1>
+    <button class="btn ghost" id="btnExport">⬇ Xuất Excel</button>
+  </div>
+
+  <div class="filter-bar">
+    <div class="search-row">
+      <input type="text" id="fSearch" placeholder="🔍 Tìm theo mã khách (VD: KH0001), tên khách, tên công ty, số điện thoại hoặc mã đơn (VD: 78605C21)..." value="{{tuKhoaTim}}" />
+    </div>
+    <div class="filter-row">
+      <div class="fgroup">
+        <label>Từ ngày</label>
+        <input type="date" id="fDateFrom" value="{{tuNgay}}" />
+      </div>
+      <div class="fgroup">
+        <label>Đến ngày</label>
+        <input type="date" id="fDateTo" value="{{denNgay}}" />
+      </div>
+      <div class="fgroup">
+        <label>Phân nhóm</label>
+        <select id="fGroup">
+          <option value="none">Không phân nhóm</option>
+          <option value="day">Theo ngày</option>
+          <option value="month">Theo tháng</option>
+          <option value="week">Theo tuần trong tháng</option>
+        </select>
+      </div>
+      <div class="fgroup">
+        <label>&nbsp;</label>
+        <button class="btn ghost small" id="btnClearFilters" type="button">✕ Xóa bộ lọc</button>
+      </div>
+    </div>
+
+    <div class="status-filter-row">
+      <div class="status-filter-head">
+        <span class="status-filter-title">Trạng thái đơn hàng</span>
+        <button type="button" class="cat-chip {{lopChipTatCa}}" id="btnStatusAll">Tất cả</button>
+      </div>
+      <div id="fStatusGroup">
+        {{cacChipTrangThai}}
+        <button type="button" class="cat-chip {{lopChipChoXuLy}}" id="btnChoXuLy" title="Đơn còn yêu cầu trả hàng hoặc hàng về kho chưa xử lý">↩ Chờ xử lý trả hàng ({{soDonChoXuLy}})</button>
+      </div>
+      <button type="button" class="revenue-preset-btn {{lopMauDoanhThu}}" id="btnPresetRevenue">
+        💰 Doanh thu thực <span>Hoàn tất + Giao một phần</span>
+      </button>
+    </div>
+  </div>
+
+  <div id="analyticsZone"></div>
+  <div id="resultsZone"></div>
+  </template>
+<template id="mau-hop-van-chuyen"><div class="modal-bg" id="carrierModalBg">
+    <div class="modal" style="max-width:440px">
+      <h2 style="font-size:17px;margin:0 0 6px">{{tieuDe}}</h2>
+      <p style="font-size:12.5px;color:var(--steel);margin:0 0 16px">{{tenKhach}} · {{tongTien}}</p>
+      <p style="font-weight:700;font-size:13px;margin:0 0 8px">Đơn vị giao hàng phụ trách *</p>
+      {{cacDonVi}}
+      <div class="field" id="carrierCustomWrap" style="margin-top:6px;display:{{hienOKhac}}">
+        <input type="text" id="carrierCustom" placeholder="Nhập tên đơn vị giao hàng..." value="{{donViKhac}}" />
+      </div>
+      <div class="field" style="margin-top:10px">
+        <label class="field-label">Mã vận đơn / ghi chú giao hàng (không bắt buộc)</label>
+        <input type="text" id="carrierTrackingNote" value="{{ghiChuTheoDoi}}" placeholder="VD: VTP123456789" />
+      </div>
+      <div class="row" style="justify-content:flex-end;gap:8px;margin-top:14px">
+        <button class="btn ghost" id="carrierModalBack">Hủy</button>
+        <button class="btn" id="carrierModalOk">{{nhanNutOk}}</button>
+      </div>
+    </div>
+  </div></template>
+<template id="mau-css-hoa-don"><style>
+    * { box-sizing: border-box; }
+    body { font-family: Arial, Helvetica, sans-serif; color: #1a1a1a; max-width: 780px; margin: 30px auto; padding: 0 20px; font-size: 13.5px; }
+    h1 { font-size: 20px; margin: 0 0 4px; }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #1a1a1a; padding-bottom: 14px; margin-bottom: 18px; }
+    .company p { margin: 2px 0; color: #444; font-size: 12.5px; }
+    .invoice-meta { text-align: right; font-size: 12.5px; color: #444; }
+    .invoice-meta b { color: #1a1a1a; }
+    .info-block { display: flex; justify-content: space-between; margin-bottom: 18px; gap: 20px; }
+    .info-block .box { flex: 1; }
+    .info-block h3 { font-size: 12px; text-transform: uppercase; color: #888; margin: 0 0 6px; letter-spacing: .03em; }
+    .info-block p { margin: 2px 0; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
+    th, td { padding: 8px 10px; border: 1px solid #ddd; font-size: 12.5px; }
+    th { background: #f4f4f4; text-align: left; }
+    .summary { margin-left: auto; width: 280px; }
+    .summary .row { display: flex; justify-content: space-between; padding: 4px 0; }
+    .summary .total { font-weight: 700; font-size: 16px; border-top: 2px solid #1a1a1a; margin-top: 6px; padding-top: 8px; }
+    .sign-area { display: flex; justify-content: space-between; margin-top: 50px; text-align: center; }
+    .sign-area .box { width: 200px; }
+    .sign-area .line { margin-top: 60px; border-top: 1px solid #999; padding-top: 6px; font-size: 12px; color: #666; }
+    .note { font-size: 11.5px; color: #999; margin-top: 30px; text-align: center; }
+    @media print { body { margin: 0; padding: 12mm; } }
+  </style></template>
+
+<!-- ===== MẪU HTML CHO DANH SÁCH ĐƠN (xem don-hang-render.js) ===== -->
+<template id="mau-the-thong-ke"><div class="kpi-grid">
+    <div class="kpi-card">
+      <span class="kpi-icon">🧾</span>
+      <div class="kpi-value">{{tongDon}}</div>
+      <div class="kpi-label">Tổng số đơn (theo bộ lọc)</div>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-icon">💰</span>
+      <div class="kpi-value">{{doanhThu}}</div>
+      <div class="kpi-label">Tổng doanh thu (theo bộ lọc)</div>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-icon">🏆</span>
+      <div class="kpi-value" title="{{tieuDeMa}}">{{maBanChay}}</div>
+      <div class="kpi-label">{{nhanMa}}</div>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-icon">👤</span>
+      <div class="kpi-value" title="{{tieuDeKhach}}">{{tenKhach}}</div>
+      <div class="kpi-label">{{nhanKhach}}</div>
+    </div>
+  </div></template>
+<template id="mau-don-trong"><table><tbody><tr><td colspan="9" class="empty"><span class="big">{{bieuTuong}}</span>{{noiDung}}</td></tr></tbody></table></template>
+<template id="mau-nhom-don-hang"><div class="order-group">
+      {{tieuDeNhom}}
+      <table>
+        <thead><tr><th>Mã đơn</th><th>Ngày đặt</th><th>Khách hàng</th><th>SĐT</th><th>Địa chỉ giao</th><th>Tổng tiền</th><th>Trạng thái</th><th>Hành động</th><th></th></tr></thead>
+        <tbody><!--{{cacDong}}--></tbody>
+      </table>
+    </div></template>
+<template id="mau-tieu-de-nhom"><div class="group-header"><span>{{nhan}}</span><span class="group-meta">{{soDon}} đơn · {{tongTien}} <button type="button" class="group-export-btn" data-export-group="{{khoa}}" title="Xuất Excel riêng nhóm này">⬇ Excel</button></span></div></template>
+<template id="mau-dong-don-hang"><tr>
+      <td><b style="font-family:'JetBrains Mono',monospace;font-size:12.5px">{{maDon}}</b></td>
+      <td>{{ngayDat}}</td>
+      <td>{{khachHang}}</td>
+      <td>{{soDienThoai}}</td>
+      <td style="max-width:220px;font-size:12px;color:var(--steel)">{{diaChi}}</td>
+      <td><b>{{tongTien}}</b></td>
+      <td><span class="badge {{lopTrangThai}}">{{nhanTrangThai}}</span>{{nhanTraHang}}</td>
+      <td style="white-space:nowrap">{{cacNut}}</td>
+      <td><button class="btn small blue" data-expand="{{maDonHang}}">{{nhanNutChiTiet}}</button></td>
+    </tr></template>
+<template id="mau-dong-mo-rong"><tr class="expand-row"><td colspan="9"><!--{{noiDung}}--></td></tr></template>
+<template id="mau-nut-cho-xac-nhan"><button class="btn small" data-confirm-order="{{maDonHang}}">✓ Xác nhận đơn</button> <button class="btn small ghost" data-cancel-order="{{maDonHang}}" style="color:var(--danger)">✕ Hủy đơn</button></template>
+<template id="mau-nut-da-xac-nhan"><button class="btn small" data-ship-order="{{maDonHang}}">🚚 Bắt đầu giao hàng</button> <button class="btn small ghost" data-cancel-order="{{maDonHang}}" style="color:var(--danger)">✕ Hủy đơn</button></template>
+<template id="mau-nut-khong-co"><span style="font-size:11.5px;color:var(--steel)">—</span></template>
+<template id="mau-nhan-cho-xu-ly"><span class="badge pending" title="{{tieuDe}}">{{noiDung}}</span></template>
+
+<!-- ===== MẪU HTML CHO PHẦN MỞ RỘNG CỦA MỘT ĐƠN ===== -->
+<template id="mau-don-giao-den"><div style="background:#fff;padding:12px 14px;border-radius:6px;margin-bottom:10px;font-size:13px">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+        <div>
+          <p style="margin:0 0 4px"><b>🚚 Giao đến:</b> {{tenNhan}} · {{sdtNhan}}</p>
+          <p style="margin:0">{{diaChi}}</p>
+        </div>
+        <button class="btn small ghost" data-print-invoice="{{maDonHang}}" style="white-space:nowrap;flex-shrink:0">🖨️ In hoá đơn</button>
+      </div>
+    </div></template>
+<template id="mau-don-bang-san-pham"><table style="background:#fff;margin:0"><thead><tr><th>Mã sản phẩm</th><th>Hãng</th><th>SL</th><th>Đơn giá</th><th>Thành tiền</th><th>Tình trạng giao</th><!--{{cotXuLy}}--></tr></thead>
+    <tbody><!--{{cacDong}}--></tbody></table></template>
+<template id="mau-don-dong-san-pham"><tr style="{{kieuDong}}">
+      <td>{{maSanPham}}</td>
+      <td>{{hang}}</td>
+      <td>{{soLuong}}</td>
+      <td>{{donGia}}</td>
+      <td><b>{{thanhTien}}</b></td>
+      <td>
+        <span class="badge item-{{trangThaiGiao}}">{{nhanGiao}}</span>
+        {{daNhan}}
+        {{lyDo}}
+      </td>
+      <!--{{oXuLy}}-->
+    </tr></template>
+<template id="mau-don-o-xu-ly"><td>
+        <span style="font-size:12px;color:var(--steel)">{{noiDung}}</span>
+      </td></template>
+<template id="mau-don-dong-trong"><tr><td colspan="{{soCot}}" class="empty">Không có dòng sản phẩm</td></tr></template>
+<template id="mau-don-ghi-chu-khach"><p style="font-size:12.5px;color:var(--steel);margin:10px 0 0">Ghi chú khách: {{ghiChu}}</p></template>
+<template id="mau-don-tong-tien"><div style="background:#fff;padding:12px 14px;border-radius:6px;margin-top:10px;font-size:13px;max-width:320px;margin-left:auto">
+      <div style="display:flex;justify-content:space-between"><span>Tạm tính</span><span>{{tamTinh}}</span></div>
+      {{dongGiamGia}}
+      {{dongChietKhau}}
+      <div style="display:flex;justify-content:space-between"><span>VAT ({{thueSuat}}%)</span><span>{{tienThue}}</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span>Phí vận chuyển</span>
+        <span>{{phiVanChuyen}} <button class="btn small ghost" data-edit-shipping="{{maDonHang}}" style="padding:1px 6px;font-size:11px;margin-left:4px">Sửa</button></span>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-weight:700;border-top:1px solid var(--line-soft);margin-top:6px;padding-top:6px"><span>Tổng cộng</span><span>{{tongCong}}</span></div>
+    </div></template>
+<template id="mau-don-dong-giam"><div style="display:flex;justify-content:space-between;color:var(--ok)"><span>{{nhan}}</span><span>−{{soTien}}</span></div></template>
+<template id="mau-don-van-chuyen"><div style="background:#fff;padding:12px 14px;border-radius:6px;margin-top:10px;font-size:13px">
+      <p style="margin:0 0 6px"><b>🚚 Đơn vị giao hàng:</b> {{donVi}}{{ghiChuVanDon}}</p>
+      {{phanNut}}
+    </div></template>
+<template id="mau-don-nut-van-chuyen"><button class="btn small ghost" data-set-carrier="{{maDonHang}}" type="button">{{hanhDong}} đơn vị giao hàng</button></template>
+<template id="mau-don-nhac-van-chuyen"><span style="font-size:11.5px;color:var(--steel)">Gán đơn vị giao hàng khi bắt đầu giao</span></template>
+<template id="mau-don-canh-bao-khach"><p class="refusal-note">⚠️ Khách này hay hủy/từ chối nhận hàng: <b>{{canhBao}}</b> (ngưỡng cảnh báo: quá {{nguongTuan}} đơn/7 ngày hoặc quá {{nguongThang}} đơn/tháng). Nên gọi xác nhận với khách trước khi giao đơn này.</p></template>
+<template id="mau-don-kho-dang-cho"><p style="font-size:12.5px;color:#8a5a12;margin:10px 0 0">📦 Hàng khách không nhận <b>chưa được cộng vào kho</b> — đang chờ về cửa hàng. Khi hàng về tới nơi, bấm <b>"Đã nhận hàng về kho"</b> ở khối bên dưới.</p></template>
+<template id="mau-don-kho-da-ve"><p style="font-size:12.5px;color:var(--ok);margin:10px 0 0">✅ Hàng khách không nhận đã về cửa hàng và được cộng vào kho (xem <b>Kho hàng → Lịch sử giao dịch</b>, loại "Khách trả hàng").</p></template>
+<template id="mau-don-kho-don-cu"><p style="font-size:12.5px;color:var(--ok);margin:10px 0 0">✅ Hàng khách không nhận của đơn này đã được cộng lại kho tự động lúc ghi nhận kết quả giao (đơn tạo trước khi có bước "chờ về kho").</p></template>
+<template id="mau-don-ly-do-huy"><p style="font-size:12.5px;color:#c0392b;margin:10px 0 0">🚫 <b>Lý do hủy:</b> {{lyDo}}</p></template>
+<template id="mau-don-nut-giao-hang"><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;flex-wrap:wrap">
+        <button class="btn small ghost" data-complete-delivery="{{maDonHang}}">✓ Giao đủ & hoàn tất</button>
+        <button class="btn small" data-batch-delivery="{{maDonHang}}">🚚 Ghi nhận kết quả giao hàng</button>
+      </div></template>
+<template id="mau-don-tra-hang-loi"><div style="background:#fff8ec;border:1px solid #f2d49c;padding:11px 13px;border-radius:7px;margin-top:12px">
+        <div style="font-weight:700;font-size:13px">⚠️ Trả hàng do lỗi sản phẩm</div>
+        <div style="font-size:12px;color:var(--steel);margin:4px 0 8px">Chỉ dùng khi hàng đã giao có lỗi, giao sai sản phẩm hoặc hư hỏng do vận chuyển. Không áp dụng cho hàng khách đã bóc ra sử dụng hoặc chỉ đổi ý. Yêu cầu sẽ chờ nhân viên kiểm tra và xác nhận nhận hàng.</div>
+        <button class="btn small ghost" data-post-return="{{maDonHang}}">Tiếp nhận trả hàng do lỗi</button>
+      </div></template>
+<template id="mau-don-hang-cho-ve-kho"><div style="background:#fff;padding:12px 14px;border-radius:6px;margin-top:10px">
+      <p style="font-weight:700;font-size:13px;margin:0 0 4px">📦 Hàng khách không nhận — chờ về kho</p>
+      <p style="font-size:11.5px;color:var(--steel);margin:0 0 6px">Kho chỉ được cộng khi hàng đã về tới cửa hàng và bạn bấm xác nhận.</p>
+      {{cacDong}}
+    </div></template>
+<template id="mau-don-dong-cho-ve-kho"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center;border:1px solid var(--line-soft);border-radius:6px;padding:9px 10px;margin-top:7px;flex-wrap:wrap">
+        <div style="font-size:12px"><b>{{maSanPham}}</b> · SL {{soLuong}}{{lyDo}}<br><span style="color:var(--steel)">{{tinhTrang}}</span></div>
+        {{nutNhan}}
+      </div></template>
+<template id="mau-don-nut-nhan-kho"><button class="btn small" data-receive-stock="{{maYeuCau}}" data-stock-order="{{maDonHang}}">✓ Đã nhận hàng về kho</button></template>
+<template id="mau-don-yeu-cau-tra-hang"><div style="background:#fff;padding:12px 14px;border-radius:6px;margin-top:10px">
+      <p style="font-weight:700;font-size:13px;margin:0 0 8px">↩ Yêu cầu trả hàng</p>
+      {{cacDong}}
+    </div></template>
+<template id="mau-don-dong-yeu-cau"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center;border:1px solid var(--line-soft);border-radius:6px;padding:9px 10px;margin-top:7px;flex-wrap:wrap">
+        <div style="font-size:12px"><b>{{maSanPham}}</b> · SL {{soLuong}} · {{lyDo}}<br><span style="color:var(--steel)">{{ngayTao}} · {{tinhTrang}}</span></div>
+        {{cacNut}}
+      </div></template>
+<template id="mau-don-nut-yeu-cau-cho"><div style="display:flex;gap:6px"><button class="btn small" data-receive-return="{{maYeuCau}}" data-return-order="{{maDonHang}}">✓ Nhận hàng & cộng kho</button><button class="btn small ghost" data-reject-return="{{maYeuCau}}" data-return-order="{{maDonHang}}">Từ chối</button></div></template>
+<template id="mau-don-nut-yeu-cau-duyet"><button class="btn small" data-receive-return="{{maYeuCau}}" data-return-order="{{maDonHang}}">✓ Xác nhận đã nhận hàng</button></template>
+<template id="mau-don-lich-su"><div style="margin-top:16px">
+      <p style="font-weight:700;font-size:13px;margin:0 0 8px">🕐 Lịch sử trạng thái ({{soLuong}})</p>
+      <div style="max-height:220px;overflow-y:auto;border:1px solid var(--line-soft);border-radius:6px">
+        {{noiDung}}
+      </div>
+    </div></template>
+<template id="mau-don-lich-su-trong"><p style="font-size:12.5px;color:var(--steel);padding:10px 12px;margin:0">Chưa có lịch sử trạng thái.</p></template>
+<template id="mau-don-dong-lich-su"><div style="padding:8px 12px;border-bottom:1px solid var(--line-soft);font-size:12.5px">
+              <span style="color:var(--steel)">{{ngay}}</span> — {{moTa}}
+            </div></template>
+
+<!-- ===== MẪU HTML CHO HOÁ ĐƠN IN (xem inHoaDon() trong don-hang-nghiep-vu.js) ===== -->
+<template id="mau-hoa-don">
+    <div class="header">
+      <div class="company">
+        <h1>{{tenCongTy}}</h1>
+        <p>{{diaChiCongTy}}</p>
+      </div>
+      <div class="invoice-meta">
+        <p style="font-size:16px;font-weight:700;color:#1a1a1a">HOÁ ĐƠN BÁN HÀNG</p>
+        <p>Số: <b>{{maNgan}}</b></p>
+        <p>Ngày lập: <b>{{ngayHoaDon}}</b></p>
+      </div>
+    </div>
+    <div class="info-block">
+      <div class="box">
+        <h3>Khách hàng</h3>
+        <p><b>{{tenNguoiNhan}}</b>{{congTy}}</p>
+        <p>ĐT: {{soDienThoai}}</p>
+        <p>Địa chỉ giao: {{diaChi}}</p>
+      </div>
+    </div>
+    <table>
+      <thead><tr><th style="width:36px;text-align:center">#</th><th>Sản phẩm</th><th style="width:60px;text-align:center">SL</th><th style="width:110px;text-align:right">Đơn giá (đ)</th><th style="width:120px;text-align:right">Thành tiền (đ)</th></tr></thead>
+      <tbody><!--{{cacDong}}--></tbody>
+    </table>
+    <div class="summary">
+      <div class="row"><span>Tạm tính</span><span>{{tamTinh}}</span></div>
+      {{dongGiamGia}}
+      {{dongChietKhau}}
+      <div class="row"><span>Thuế VAT ({{thueSuat}}%)</span><span>{{tienThue}}</span></div>
+      <div class="row total"><span>Tổng cộng</span><span>{{tongCong}}</span></div>
+    </div>
+    <div class="sign-area">
+      <div class="box"><div class="line">Người mua hàng<br>(Ký, ghi rõ họ tên)</div></div>
+      <div class="box"><div class="line">Người bán hàng<br>(Ký, ghi rõ họ tên)</div></div>
+    </div>
+    <p class="note">Hoá đơn được lập tự động từ hệ thống ABA Technical · Mã đơn đầy đủ: {{maDonDayDu}}</p>
+  </template>
+<template id="mau-hoa-don-dong"><tr>
+      <td style="text-align:center">{{stt}}</td>
+      <td>{{sanPham}}</td>
+      <td style="text-align:center">{{soLuong}}</td>
+      <td style="text-align:right">{{donGia}}</td>
+      <td style="text-align:right">{{thanhTien}}</td>
+    </tr></template>
+<template id="mau-hoa-don-dong-trong"><tr><td colspan="5" style="text-align:center;color:#999">Không có sản phẩm nào được tính vào hoá đơn</td></tr></template>
+<template id="mau-hoa-don-dong-giam"><div class="row"><span>{{nhan}}</span><span>−{{soTien}}</span></div></template>
+
+<!-- ===== MẪU DÒNG LẶP TRONG CÁC HỘP THOẠI (xem don-hang-modal.js) ===== -->
+<template id="mau-lua-chon-huy"><label style="display:flex;align-items:center;gap:8px;padding:6px 0;font-size:13.5px;cursor:pointer">
+          <input type="radio" name="cancelReason" value="{{giaTri}}" data-cancel-reason-radio/>
+          {{giaTri}}
+        </label></template>
+<template id="mau-lua-chon-huy-da-chon"><label style="display:flex;align-items:center;gap:8px;padding:6px 0;font-size:13.5px;cursor:pointer">
+          <input type="radio" name="cancelReason" value="{{giaTri}}" checked data-cancel-reason-radio/>
+          {{giaTri}}
+        </label></template>
+<template id="mau-lua-chon-van-chuyen"><label style="display:flex;align-items:center;gap:8px;padding:6px 0;font-size:13.5px;cursor:pointer">
+          <input type="radio" name="carrierChoice" value="{{giaTri}}" data-carrier-radio/>
+          {{giaTri}}
+        </label></template>
+<template id="mau-lua-chon-van-chuyen-da-chon"><label style="display:flex;align-items:center;gap:8px;padding:6px 0;font-size:13.5px;cursor:pointer">
+          <input type="radio" name="carrierChoice" value="{{giaTri}}" checked data-carrier-radio/>
+          {{giaTri}}
+        </label></template>
+<template id="mau-dong-giao-hang-loat"><tr>
+                <td><b>{{maSanPham}}</b><div style="font-size:11px;color:var(--steel)">{{hang}}</div></td>
+                <td>{{soLuong}}</td>
+                <td>
+                  <input type="number" min="0" max="{{soLuong}}" step="1"
+                    value="{{soLuong}}" data-batch-qty="{{maMuc}}"
+                    style="width:90px;padding:7px 8px;border:1px solid var(--line-soft);border-radius:5px">
+                </td>
+                <td><span data-batch-return="{{maMuc}}" style="font-weight:700;color:var(--steel)">0</span></td>
+                <td>
+                  <input type="text" data-batch-reason="{{maMuc}}" placeholder="Chỉ cần nhập nếu nhận thiếu/từ chối"
+                    style="width:210px;padding:7px 8px;border:1px solid var(--line-soft);border-radius:5px">
+                </td>
+              </tr></template>
+<template id="mau-dong-tra-hang"><tr>
+                <td><b>{{maSanPham}}</b><div style="font-size:11px;color:var(--steel)">{{hang}}</div></td>
+                <td>{{daGiao}}</td>
+                <td><input type="number" min="0" max="{{daGiao}}" value="0" step="1" data-return-qty="{{maMuc}}" style="width:90px;padding:7px 8px;border:1px solid var(--line-soft);border-radius:5px"></td>
+                <td><select data-return-reason="{{maMuc}}" style="width:260px;padding:7px 8px;border:1px solid var(--line-soft);border-radius:5px"><option value="">— Chọn lý do —</option><option value="Lỗi sản phẩm">Lỗi sản phẩm</option><option value="Giao sai sản phẩm">Giao sai sản phẩm</option><option value="Hư hỏng do vận chuyển">Hư hỏng do vận chuyển</option></select></td>
+              </tr></template>
+
+<script type="module" src="don-hang/js/don-hang.js"></script>
 </body>
 </html>

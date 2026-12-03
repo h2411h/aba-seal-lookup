@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-    <link rel="stylesheet" href="../css/chung.css">
-  <link rel="stylesheet" href="../css/khach.css">
-  <link rel="stylesheet" href="../css/tien-ich.css">
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Crect x='4' y='4' width='10' height='22' fill='none' stroke='%23e2810f' stroke-width='3'/%3E%3Cpath d='M14 4 L26 12 L26 18 L14 26' fill='none' stroke='%23e2810f' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E" />
 <meta name="description" content="Đăng nhập hoặc đăng ký tài khoản khách hàng ABA Technical để theo dõi đơn hàng, gửi yêu cầu tư vấn và nhận thông báo." />
 <title>Tài khoản — ABA Technical</title>
+  <link rel="stylesheet" href="../css/chung.css">
+  <link rel="stylesheet" href="../css/khach.css">
+  <link rel="stylesheet" href="../css/tien-ich.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="../config.js"></script>
 </head>
@@ -27,8 +27,135 @@
     <div><b>Đại lý ủy quyền</b><br>NOK · Freudenberg · Trelleborg · NAK</div>
   </div>
 </footer>
-<script type="module" src="../js/dung-chung/khoi-tao-dau-trang.js"></script>
-<script type="module" src="js/tai-khoan.js"></script>
+<!-- ===== MẪU GIAO DIỆN (HTML tĩnh) cho các màn hình khi chưa đăng nhập =====
+     Thẻ <template> không hiển thị trên trang; tai-khoan.js chép nội dung vào #root khi cần vẽ màn hình
+     (hàm veManHinhTuMau). Chỗ có data-cho="thong-bao-form" là nơi JS chèn khung thông báo (nếu có). -->
+
+<template id="mau-dat-lai-mat-khau">
+    <span class="eyebrow">Đặt lại mật khẩu</span>
+    <h1 class="page-title">Tạo mật khẩu mới</h1>
+    <p class="lead" style="margin-bottom:20px">Nhập mật khẩu mới cho tài khoản của bạn.</p>
+    <div class="panel auth-panel">
+      <span data-cho="thong-bao-form"></span>
+      <div class="field"><label class="field-label">Mật khẩu mới (tối thiểu 6 ký tự)</label><input id="fNewPassword" type="password" /></div>
+      <div class="field"><label class="field-label">Nhập lại mật khẩu mới</label><input id="fNewPassword2" type="password" /></div>
+      <button class="btn" id="fResetSubmit" data-action="luu-mat-khau-moi">Lưu mật khẩu mới</button>
+    </div></template>
+
+<template id="mau-quen-mat-khau">
+    <span class="eyebrow">Quên mật khẩu</span>
+    <h1 class="page-title">Lấy lại mật khẩu</h1>
+    <p class="lead" style="margin-bottom:20px">Nhập email đã đăng ký, chúng tôi sẽ gửi link đặt lại mật khẩu.</p>
+    <div class="panel auth-panel">
+      <span data-cho="thong-bao-form"></span>
+      <div class="field"><label class="field-label">Email</label><input id="fForgotEmail" type="email" /></div>
+      <button class="btn" id="fForgotSubmit" data-action="gui-quen-mat-khau">Gửi link đặt lại mật khẩu</button>
+      <p class="acc-edit-link" id="fBackToSignin" data-action="ve-dang-nhap" style="margin-top:14px;display:inline-block">← Quay lại đăng nhập</p>
+    </div></template>
+
+<!-- Màn hình đăng nhập / đăng ký: một khung chung + 4 mảnh chỉ hiện theo điều kiện (xem hienThiDangNhap trong tai-khoan.js).
+     Mỗi chỗ data-cho="..." trong khung được JS thay bằng mảnh tương ứng, hoặc bỏ đi nếu điều kiện không đúng. -->
+
+<template id="mau-dang-nhap">
+    <span class="eyebrow">Tài khoản khách hàng</span>
+    <h1 class="page-title">Đăng nhập / Đăng ký</h1>
+    <p class="lead" style="margin-bottom:20px">Cần có tài khoản để đặt hàng và theo dõi đơn mua.</p>
+    <div class="panel auth-panel">
+      <div class="auth-tabs">
+        <div class="auth-tab active" data-action="chon-tab" data-gia-tri="signin">Đăng nhập</div>
+        <div class="auth-tab" data-action="chon-tab" data-gia-tri="signup">Đăng ký</div>
+      </div>
+      <span data-cho="thong-bao-form"></span>
+      <span data-cho="dau-dang-ky"></span>
+      <div class="field"><label class="field-label">Email</label><input id="fEmail" type="email" /></div>
+      <div class="field"><label class="field-label">Mật khẩu</label><input id="fPassword" type="password" /></div>
+      <span data-cho="so-dien-thoai"></span>
+      <span data-cho="nhan-vien"></span>
+      <button class="btn" id="fSubmit" data-action="gui-form">Đăng nhập</button>
+      <span data-cho="quen-mat-khau"></span>
+    </div></template>
+
+<!-- Chỉ hiện khi đang ở tab Đăng ký: ô "Tôi là nhân viên ABA" + Họ tên (JS tick sẵn ô này nếu đang ở chế độ nhân viên) -->
+<template id="mau-dang-nhap-dau-dang-ky">
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--steel);margin:2px 0 14px;cursor:pointer">
+          <input type="checkbox" id="fStaffMode" /> Tôi là nhân viên ABA, đăng ký tài khoản nhân viên
+        </label>
+        <div class="field"><label class="field-label">Họ tên</label><input id="fName" /></div></template>
+
+<!-- Chỉ hiện khi Đăng ký khách thường (không phải nhân viên): ô số điện thoại -->
+<template id="mau-dang-nhap-so-dien-thoai"><div class="field"><label class="field-label">Số điện thoại *</label><input id="fPhone" type="tel" placeholder="Bắt buộc — để ABA liên hệ xác nhận đơn hàng"/></div></template>
+
+<!-- Chỉ hiện khi Đăng ký nhân viên: vị trí xin cấp quyền, ghi chú, lời nhắc chờ Admin duyệt -->
+<template id="mau-dang-nhap-nhan-vien">
+        <div class="field"><label class="field-label">Vị trí xin cấp quyền</label>
+          <select id="fRole" style="width:100%">
+            <option value="sales">Kinh doanh</option>
+            <option value="warehouse">Thủ kho</option>
+          </select>
+        </div>
+        <div class="field"><label class="field-label">Ghi chú (mã nhân viên nội bộ, phòng ban, người quản lý...)</label><input id="fNote" placeholder="Giúp Admin xác minh nhanh hơn"/></div>
+        <p style="font-size:12px;color:var(--steel);margin:-6px 0 14px">Yêu cầu sẽ được gửi tới Admin duyệt. Tài khoản của bạn <b>chưa có quyền truy cập khu vực nhân viên</b> cho tới khi được duyệt.</p></template>
+
+<!-- Chỉ hiện ở tab Đăng nhập: link Quên mật khẩu -->
+<template id="mau-dang-nhap-quen-mat-khau"><p class="acc-edit-link" id="fForgotLink" data-action="mo-quen-mat-khau" style="margin-top:14px;display:inline-block">Quên mật khẩu?</p></template>
+
+<!-- ===== MẪU GIAO DIỆN của màn hình SAU đăng nhập (hàm hienThiTaiKhoan trong tai-khoan.js) =====
+     Chỗ có {{ten}} là nơi tai-khoan.js điền dữ liệu (hàm layHtmlTuMau). Phần dữ liệu đã mã hóa bằng maHoaHtml từ trước khi điền. -->
+
+<!-- Khung cả trang: tiêu đề, 3 ô số liệu, 2 cột (thông báo | hồ sơ), tiêu đề danh sách đơn và các chỗ điền khối con -->
+<template id="mau-tai-khoan">
+    <span class="eyebrow">Tài khoản của bạn</span>
+    <h1 class="acc-page-title">Xin chào{{loiChao}} 👋</h1>
+    <p class="acc-subtext">Quản lý đơn hàng và các yêu cầu hỗ trợ của bạn.</p>
+    {{yeuCauDangKy}}
+
+    <div class="acc-kpi-grid">
+      <div class="acc-kpi-card c-blue"><span class="kpi-icon">📦</span><div><div class="kpi-value">{{tongDon}}</div><div class="kpi-label">Tổng đơn hàng</div></div></div>
+      <div class="acc-kpi-card c-ok"><span class="kpi-icon">💰</span><div><div class="kpi-value">{{tongChiTieu}}</div><div class="kpi-label">Tổng chi tiêu</div></div></div>
+      <div class="acc-kpi-card c-amber"><span class="kpi-icon">⏳</span><div><div class="kpi-value">{{dangXuLy}}</div><div class="kpi-label">Đang xử lý</div></div></div>
+    </div>
+
+    <div class="acc-two-col">
+      <div class="panel" id="thong-bao">{{thongBao}}</div>
+      <div class="panel">{{hoSo}}</div>
+    </div>
+
+    {{yeuCau}}
+
+    <div class="acc-list-title"><p>Đơn hàng của tôi</p></div>
+    {{phanDon}}
+    {{hopChiTietYeuCau}}
+    {{hopSuaHoSo}}
+    {{thongBaoNho}}
+  </template>
+
+<!-- Khung bọc phần "Yêu cầu hỗ trợ" (chỉ dùng khi khách có yêu cầu) -->
+<template id="mau-tai-khoan-yeu-cau"><div class="panel" id="yeu-cau" style="margin-bottom:20px">{{noiDung}}</div></template>
+
+<!-- Thông báo nhỏ góc màn hình sau một thao tác (màu viền do JS chọn: xanh = ok, đỏ = lỗi) -->
+<template id="mau-tai-khoan-thong-bao-nho"><div class="toast" style="border-left-color:{{mauVien}}">{{noiDung}}</div></template>
+
+<!-- Đơn hàng: khách chưa từng đặt đơn nào -->
+<template id="mau-tai-khoan-chua-co-don"><div class="panel acc-empty"><span class="big">📭</span><h3>Chưa có đơn hàng</h3><p>Bạn chưa từng đặt đơn hàng nào tại ABA Technical.</p><div class="row"><a href="danh-muc.html" class="btn">Khám phá sản phẩm →</a></div></div></template>
+
+<!-- Đơn hàng: hàng nút lọc + nút bật/tắt bộ lọc nâng cao -->
+<template id="mau-tai-khoan-bo-loc"><div class="acc-filter-chips">{{chipChinh}}</div>
+      <p class="acc-advanced-toggle" id="btnToggleAdvanced" data-action="bat-tat-loc-nang-cao">{{nhanToggle}}</p></template>
+
+<!-- Đơn hàng: bảng bộ lọc nâng cao (chỉ hiện khi đang mở) -->
+<template id="mau-tai-khoan-bo-loc-nang-cao"><div class="acc-advanced-panel"><div class="acc-filter-chips">{{chipNangCao}}</div></div></template>
+
+<!-- Đơn hàng: có đơn nhưng bộ lọc hiện tại không có đơn nào -->
+<template id="mau-tai-khoan-loc-rong">
+        <div class="panel acc-empty"><span class="big">🔎</span><h3>Chưa có đơn hàng</h3><p>Bạn chưa có đơn hàng nào ở trạng thái này.</p>
+          <div class="row">
+            <button class="btn ghost" id="btnShowAllOrders" data-action="xem-tat-ca-don" type="button">Xem tất cả đơn hàng</button>
+            <a href="danh-muc.html" class="btn">Khám phá sản phẩm →</a>
+          </div>
+        </div></template>
+
+<script type="module" src="../js/dung-chung/ui-chung.js"></script>
+<script type="module" src="tai-khoan/js/tai-khoan.js"></script>
 
 </body>
 </html>

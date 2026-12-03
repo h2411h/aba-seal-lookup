@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-    <link rel="stylesheet" href="../css/chung.css">
-  <link rel="stylesheet" href="../css/nhan-vien.css">
-  <link rel="stylesheet" href="../css/tien-ich.css">
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Crect x='4' y='4' width='10' height='22' fill='none' stroke='%23e2810f' stroke-width='3'/%3E%3Cpath d='M14 4 L26 12 L26 18 L14 26' fill='none' stroke='%23e2810f' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E" />
 <meta name="robots" content="noindex, nofollow" />
 <title>Chiết khấu số lượng — Khu vực nhân viên ABA</title>
+  <link rel="stylesheet" href="../css/chung.css">
+  <link rel="stylesheet" href="../css/nhan-vien.css">
+  <link rel="stylesheet" href="../css/tien-ich.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="../config.js"></script>
 </head>
@@ -21,6 +21,41 @@
   <div id="khuVucModal"></div>
 </div>
 
-<script type="module" src="js/chiet-khau.js"></script>
+<!-- Form "Thêm quy tắc" (không có dữ liệu động): chiet-khau.js nhân bản bằng content.cloneNode(true).
+     Đặt NGOÀI #root vì batBuocNhanVien có thể ghi đè nội dung #root khi từ chối quyền truy cập. -->
+<template id="mauThemQuyTac">
+  <div class="panel" style="border-color:var(--blueprint);margin-bottom:16px">
+    <p style="font-weight:700;font-size:13.5px;margin:0 0 10px">Quy tắc chiết khấu mới</p>
+    <div style="display:flex;gap:10px;margin-bottom:8px;flex-wrap:wrap">
+      <input id="npName" placeholder="Tên quy tắc (VD: Mua 10 giảm 10%)" style="flex:1;min-width:220px"/>
+      <input id="npPercent" type="number" min="0" max="100" step="0.5" placeholder="% giảm" style="width:120px"/>
+    </div>
+    <p style="font-size:12px;color:var(--steel);margin:0 0 6px">Điều kiện áp dụng (để trống ô nào = không xét điều kiện đó):</p>
+    <div style="display:flex;gap:10px;margin-bottom:8px;flex-wrap:wrap">
+      <input id="npMinQty" type="number" min="0" placeholder="Số lượng tối thiểu cùng loại (VD: 10)" style="width:280px"/>
+      <input id="npMinValue" type="number" min="0" placeholder="Giá trị nhóm SP tối thiểu (VNĐ)" style="width:240px"/>
+    </div>
+    <div style="display:flex;gap:10px;margin-bottom:8px;flex-wrap:wrap;align-items:center">
+      <select id="npScope" style="width:220px">
+        <option value="all">Áp dụng: Toàn bộ sản phẩm</option>
+        <option value="products">Áp dụng: Vài mã sản phẩm cụ thể</option>
+      </select>
+    </div>
+    <div id="npProductCodesWrap" style="display:none;margin-bottom:8px">
+      <label style="font-size:12px;color:var(--steel)">Mã sản phẩm áp dụng (cách nhau bởi dấu phẩy)</label><br/>
+      <textarea id="npProductCodes" rows="2" style="width:100%" placeholder="FU0276-K, FU0260-K"></textarea>
+    </div>
+    <div style="display:flex;gap:10px;margin-bottom:8px;flex-wrap:wrap">
+      <div><label style="font-size:12px;color:var(--steel)">Bắt đầu (để trống = ngay bây giờ)</label><br/><input id="npStart" type="date" style="width:180px"/></div>
+      <div><label style="font-size:12px;color:var(--steel)">Kết thúc (để trống = không giới hạn)</label><br/><input id="npEnd" type="date" style="width:180px"/></div>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px">
+      <button class="btn ghost" id="cancelAdd">Hủy</button>
+      <button class="btn" id="submitAdd">Thêm quy tắc</button>
+    </div>
+  </div>
+</template>
+
+<script type="module" src="chiet-khau/js/chiet-khau.js"></script>
 </body>
 </html>

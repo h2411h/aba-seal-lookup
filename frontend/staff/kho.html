@@ -1,15 +1,15 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-    <link rel="stylesheet" href="../css/chung.css">
-  <link rel="stylesheet" href="../css/nhan-vien.css">
-  <link rel="stylesheet" href="../css/tien-ich.css">
-<link rel="stylesheet" href="css/kho.css">
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Crect x='4' y='4' width='10' height='22' fill='none' stroke='%23e2810f' stroke-width='3'/%3E%3Cpath d='M14 4 L26 12 L26 18 L14 26' fill='none' stroke='%23e2810f' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E" />
 <meta name="robots" content="noindex, nofollow" />
 <title>Kho hàng — Khu vực nhân viên ABA</title>
+  <link rel="stylesheet" href="../css/chung.css">
+  <link rel="stylesheet" href="../css/nhan-vien.css">
+  <link rel="stylesheet" href="../css/tien-ich.css">
+  <link rel="stylesheet" href="css/kho.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="../config.js"></script>
@@ -18,11 +18,195 @@
 <div id="root">
   <div class="admin-shell">
     <div id="staffSidebar"></div>
-    <div id="noiDungTrang" class="admin-main kho-page"></div>
+    <!-- Khung trang Kho. Ẩn tới khi kho-render.js vẽ lần đầu; các ô trống bên dưới do kho-render.js điền dữ liệu. -->
+    <div id="noiDungTrang" class="admin-main kho-page" style="display:none">
+      <section class="kho-hero">
+        <div>
+          <div class="kho-eyebrow">QUẢN LÝ KHO</div>
+          <h1 class="page-title">Kho hàng &amp; Tồn kho</h1>
+          <p class="kho-subtitle">Theo dõi tồn kho, nhập kho (nhiều mã) và xuất kho không bán hàng. Bán cho khách thì tạo đơn ở trang Đơn hàng.</p>
+        </div>
+        <!-- 3 nút thao tác: chỉ Kho và Admin thấy (JS điền) -->
+        <div id="khuNutHanhDong" style="display:contents"></div>
+      </section>
+
+      <nav class="kho-section-nav" aria-label="Đi tới mục">
+        <a href="#kho-overview">Tổng quan</a>
+        <a href="#kho-stock">Tồn kho</a>
+        <a href="#kho-history">Lịch sử giao dịch</a>
+        <span class="kho-nav-divider"></span>
+        <a href="bao-gia.html">📋 Yêu cầu khách hàng</a>
+        <a href="chiet-khau.html">📉 Chiết khấu số lượng</a>
+      </nav>
+
+      <!-- 01. Kho vật lý -->
+      <section id="kho-overview" class="kho-card">
+        <div class="kho-card-head">
+          <div>
+            <span class="kho-step">01</span>
+            <div><h2>Kho vật lý</h2><p>Danh sách các kho đang được sử dụng trong hệ thống.</p></div>
+          </div>
+        </div>
+        <div class="kho-table-wrap">
+          <table class="kho-table">
+            <thead><tr><th>Tên kho</th><th>Địa chỉ</th><th>Trạng thái</th></tr></thead>
+            <tbody id="bangKho"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 4 thẻ thống kê (JS điền) -->
+      <section class="kho-stats" id="khuThongKe"></section>
+
+      <!-- 02. Tồn kho -->
+      <section id="kho-stock" class="kho-card">
+        <div class="kho-card-head kho-card-head-stack">
+          <div>
+            <span class="kho-step">02</span>
+            <div><h2>Tồn kho theo từng kho</h2><p id="moTaTonKho"></p></div>
+          </div>
+          <div class="kho-toolbar">
+            <input id="qStock" class="kho-search" placeholder="🔍 Tìm mã hàng / hãng / kho / kích thước..." />
+            <button class="btn ghost small" id="btnExportStock">⬇ Xuất Excel tồn kho</button>
+          </div>
+        </div>
+        <div class="kho-table-wrap">
+          <table class="kho-table stock-table">
+            <thead id="dauBangTonKho"></thead>
+            <tbody id="bangTonKho"></tbody>
+          </table>
+        </div>
+        <div id="ghiChuTonKho" style="display:contents"></div>
+      </section>
+
+      <!-- 03. Lịch sử giao dịch -->
+      <section id="kho-history" class="kho-card">
+        <div class="kho-card-head kho-card-head-stack">
+          <div><span class="kho-step">03</span><div><h2>Lịch sử giao dịch kho</h2><p id="moTaLichSu"></p></div></div>
+          <button class="btn ghost small" id="btnExportTrans">⬇ Xuất Excel lịch sử</button>
+        </div>
+        <div class="kho-filter-box">
+          <div class="kho-filter-row">
+            <input id="qTrans" class="kho-search" placeholder="🔍 Tìm mã hàng / kích thước / số phiếu / kho / ghi chú..." />
+            <select id="fTransType">
+              <option value="all">Tất cả loại giao dịch</option>
+              <option value="import">📥 Nhập kho</option>
+              <option value="export">📤 Xuất kho</option>
+              <option value="transfer_in">↩️ Chuyển đến</option>
+              <option value="transfer_out">↪️ Chuyển đi</option>
+              <option value="customer_return">🔄 Khách trả hàng</option>
+              <option value="disposal">🗑️ Tiêu hủy</option>
+            </select>
+            <select id="fTransWarehouse"></select>
+            <select id="fTransDateMode">
+              <option value="all">Tất cả thời gian</option>
+              <option value="day">Theo ngày</option>
+              <option value="month">Theo tháng</option>
+              <option value="range">Theo khoảng thời gian</option>
+            </select>
+            <!-- ô chọn ngày / tháng / khoảng ngày: hiện tùy chế độ lọc (JS điền) -->
+            <span id="khuLocNgay" style="display:contents"></span>
+            <button class="btn ghost small" id="btnResetTransFilter">Xóa bộ lọc</button>
+          </div>
+        </div>
+        <div id="tomTatLoc" style="display:contents"></div>
+        <div id="khuLichSu" style="display:contents"></div>
+      </section>
+    </div>
   </div>
   <div id="khuVucModal"></div>
 </div>
 
-<script type="module" src="js/kho.js"></script>
+<!-- ===== KHUNG CÁC HỘP THOẠI (thẻ template: trình duyệt không hiển thị, JS nhân bản khi mở hộp rồi điền dữ liệu) =====
+     Đặt ngoài #root để không làm #khuVucModal có phần tử con khi chưa mở hộp. -->
+
+<!-- Hộp Thêm / Sửa sản phẩm (kho-modal.js: dungHopThemSanPham). Khi SỬA thì bỏ khối #khoiNhapLanDau. -->
+<template id="mauHopThemSanPham">
+  <div style="position:fixed;inset:0;background:rgba(10,16,24,.55);display:flex;z-index:var(--z-modal);padding:20px;box-sizing:border-box;overflow-y:auto">
+    <div style="margin:auto;background:#fff;border-radius:6px;padding:22px 26px;width:100%;max-width:560px">
+      <h3 style="margin:0 0 12px"></h3>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 12px">
+        <div style="grid-column:span 2"><div class="field"><label class="field-label">Mã hàng *</label><input id="apCode" type="text" value="" style="width:100%"/></div></div>
+        <div class="field"><label class="field-label">Hãng</label><input id="apBrand" type="text" value="" style="width:100%"/></div>
+        <div class="field"><label class="field-label">ĐK trong (mm)</label><input id="apId" type="number" step="0.01" value="" style="width:100%"/></div>
+        <div class="field"><label class="field-label">ĐK ngoài (mm)</label><input id="apOd" type="number" step="0.01" value="" style="width:100%"/></div>
+        <div class="field"><label class="field-label">Độ dày (mm)</label><input id="apTh" type="number" step="0.01" value="" style="width:100%"/></div>
+        <div style="grid-column:span 3"><div class="field"><label class="field-label">Vật liệu</label><input id="apMaterial" type="text" value="" style="width:100%"/></div></div>
+      </div>
+      <div id="khoiNhapLanDau" style="display:contents">
+        <hr style="border:none;border-top:1px solid var(--line-soft);margin:6px 0 12px"/>
+        <p style="font-weight:700;font-size:13px;margin:0 0 8px">Nhập kho lần đầu</p>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 12px">
+          <div class="field"><label class="field-label">Kho</label><select id="apWarehouse" style="width:100%"></select></div>
+          <div class="field"><label class="field-label">Số lượng *</label><input id="apQty" type="number" min="1" value="1" style="width:100%"/></div>
+          <div class="field"><label class="field-label">Giá nhập / cái (VNĐ) *</label><input id="apCost" type="number" min="0" style="width:100%"/></div>
+        </div>
+        <p style="font-size:11px;color:var(--steel);margin:-6px 0 8px" id="apCostTotal"></p>
+        <div class="field"><label class="field-label">Số hóa đơn của nhà cung cấp (không bắt buộc)</label><input id="apNote" placeholder="VD: HĐ 00123 — số phiếu nhập tự tạo khi lưu" style="width:100%"/></div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px">
+        <button class="btn ghost" id="apCancel">Hủy</button>
+        <button class="btn" id="apSubmit"></button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<!-- Hộp Xuất kho không bán hàng (kho-modal.js: dungHopGiaoDich). Ô chọn kho do JS điền. -->
+<template id="mauHopGiaoDich">
+  <div style="position:fixed;inset:0;background:rgba(10,16,24,.55);display:flex;z-index:var(--z-modal);padding:20px;box-sizing:border-box;overflow-y:auto">
+    <div style="margin:auto;background:#fff;border-radius:6px;padding:26px;width:100%;max-width:420px">
+      <h3 style="margin-top:0">Xuất kho (không bán hàng)</h3>
+      <div style="background:var(--amber-soft);border-radius:6px;padding:10px 12px;font-size:12.5px;margin-bottom:14px">
+        ⚠️ <b>Bán cho khách?</b> Hãy tạo đơn ở trang <b>Đơn hàng</b> — hệ thống sẽ tự xuất kho và tính tiền. Xuất ở đây <b>không tạo doanh thu</b>.
+      </div>
+      <div class="field"><label>Mã sản phẩm (chính xác)</label><input id="tCode" style="width:100%" placeholder="VD: FU0357-K"/></div>
+      <div class="field"><label>Kho</label><select id="tWarehouse" style="width:100%"></select></div>
+      <div class="field"><label>Số lượng</label><input id="tQty" type="number" min="1" value="1" style="width:100%"/></div>
+      <div class="field"><label>Lý do xuất kho *</label><select id="tReason" style="width:100%">
+        <option>Hàng hỏng / lỗi</option>
+        <option>Hao hụt / kiểm kê thiếu</option>
+        <option>Xuất mẫu / biếu tặng</option>
+        <option>Trả nhà cung cấp</option>
+        <option>Điều chỉnh nhập nhầm</option>
+      </select></div>
+      <div class="field"><label>Ghi chú thêm (không bắt buộc)</label><input id="tNote" placeholder="VD: lô hỏng do ẩm; hoặc số phiếu nhập bị nhầm PN-20261031-001" style="width:100%"/></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px">
+        <button class="btn ghost" id="tCancel">Hủy</button>
+        <button class="btn" id="tSubmit">Xuất kho</button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<!-- Hộp Nhập kho nhiều mã (kho-nhap-nhanh.js: dungHopNhapNhanh). JS điền ô chọn kho và 5 dòng đầu từ mẫu dòng bên dưới. -->
+<template id="mauHopNhapNhanh">
+  <div style="position:fixed;inset:0;background:rgba(10,16,24,.55);display:flex;z-index:var(--z-modal);padding:20px;box-sizing:border-box;overflow-y:auto">
+    <div style="margin:auto;background:#fff;border-radius:6px;padding:26px;width:100%;max-width:1020px">
+      <h3 style="margin-top:0">Nhập kho nhiều mã</h3>
+      <p style="font-size:12px;color:var(--steel);margin:-6px 0 14px;line-height:1.55">Dùng cho 1 phiếu nhập (cùng kho, cùng hóa đơn). <b>Số phiếu nhập tự động tạo khi lưu.</b> Chọn <b>Điều chỉnh tăng</b> khi kho đang thiếu so với thực tế (kiểm kê thừa, hoặc lần trước ghi thiếu): chỉ cần mã và số lượng, hệ thống tự lấy giá vốn hiện tại. <b>Mã đã có</b>: chỉ cần mã, số lượng, giá nhập. <b>Mã mới</b>: điền thêm hãng, kích thước (bắt buộc) và vật liệu — hệ thống tự tạo sản phẩm. Có thể <b>dán nhiều dòng từ Excel</b> vào ô mã (8 cột theo đúng thứ tự bảng).</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <div class="field" style="flex:1"><label class="field-label">Loại nhập</label><select id="nkLoai" style="width:100%"><option value="mua">Nhập hàng mua</option><option value="dieuchinh">Điều chỉnh tăng (kiểm kê thừa / ghi thiếu)</option></select></div>
+        <div class="field" style="flex:1"><label class="field-label">Kho nhập</label><select id="nkKho" style="width:100%"></select></div>
+        <div class="field" style="flex:2"><label class="field-label" id="nkNhanGhiChu">Số hóa đơn của nhà cung cấp (không bắt buộc)</label><input id="nkGhiChu" placeholder="VD: HĐ 00123 — để trống nếu chưa có hóa đơn" style="width:100%" /></div>
+      </div>
+      <table class="nk-table"><thead><tr><th>Mã sản phẩm</th><th>Số lượng</th><th>Giá nhập / cái (VNĐ)</th><th>Hãng <small>(mã mới)</small></th><th>ĐK trong</th><th>ĐK ngoài</th><th>Độ dày</th><th>Vật liệu</th><th></th></tr></thead>
+        <tbody id="nkBang"></tbody></table>
+      <button type="button" class="btn ghost small" id="nkThem">+ Thêm dòng</button>
+      <div id="nkLoi" style="display:none;margin-top:12px;padding:9px 11px;border-radius:6px;background:#fff7f7;border:1px solid #f1c7c7;color:#a12626;font-size:12px;line-height:1.6"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px">
+        <button class="btn ghost" id="nkHuy">Hủy</button>
+        <button class="btn" id="nkLuu">Lưu phiếu nhập</button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<!-- Mẫu 1 dòng của bảng nhập kho nhiều mã (thứ tự 8 ô = thứ tự cột khi dán từ Excel, xem CAC_O trong kho-nhap-nhanh.js) -->
+<template id="mauDongNhapNhanh"><tr><td><input class="nk-ma" placeholder="VD: FU0382-K" value="" /></td><td><input class="nk-sl" inputmode="numeric" value="" /></td><td><input class="nk-gia" inputmode="numeric" value="" /></td><td><input class="nk-hang"  value="" /></td><td><input class="nk-trong" inputmode="decimal" value="" /></td><td><input class="nk-ngoai" inputmode="decimal" value="" /></td><td><input class="nk-day" inputmode="decimal" value="" /></td><td><input class="nk-vl"  value="" /></td>
+    <td><button type="button" class="btn ghost small nk-xoa" title="Xóa dòng">✕</button></td>
+  </tr></template>
+
+<script type="module" src="kho/js/kho.js"></script>
 </body>
 </html>
